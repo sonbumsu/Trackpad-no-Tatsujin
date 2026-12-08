@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-0.2.0}"
-BUILD_NUMBER="${BUILD_NUMBER:-4}"
+VERSION="${VERSION:-0.2.1}"
+BUILD_NUMBER="${BUILD_NUMBER:-5}"
 BUNDLE_ID="${BUNDLE_ID:-app.trackpad-no-tatsujin.mac}"
 SIGN_ID="${SIGN_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"

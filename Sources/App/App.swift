@@ -66,11 +66,16 @@ final class AppContext {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var window: NSWindow!
     private var view: GameView!
     private var context: AppContext!
     private var wantsCursorLock = true
+    /// 실행할 때 조용히 확인해서 찾은 새 버전 (있으면 앱 메뉴 맨 위에 보여 준다)
+    private var availableRelease: ReleaseInfo?
+    private let newVersionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let newVersionSeparator = NSMenuItem.separator()
+    private let statsItem = NSMenuItem(title: "익명 사용 통계 보내기", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DemoAudioCache.prewarm()
@@ -95,6 +100,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         context = AppContext(view: view)
         context.present(TitleScene(app: context))
         NSApp.activate(ignoringOtherApps: true)
+
+        // 등대: 실행 기록·크래시 수집을 시작하고, 새 버전이 있는지 조용히 확인한다 (알림창은 띄우지 않음).
+        Updates.start()
+        Task { @MainActor [weak self] in
+            self?.availableRelease = try? await Lighthouse.checkForUpdate()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -120,15 +131,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         wantsCursorLock ? relockCursor() : view.setCursorLocked(false)
     }
 
+    @objc private func toggleCollection() { Lighthouse.isCollectionEnabled.toggle() }
+
+    @objc private func showAvailableRelease() {
+        guard let release = availableRelease else { return }
+        withCursorUnlocked { Updates.presentNewVersion(release) }
+    }
+
+    @objc private func checkForUpdates() {
+        Task { @MainActor [weak self] in
+            do {
+                let release = try await Lighthouse.checkForUpdate()
+                self?.availableRelease = release
+                self?.withCursorUnlocked {
+                    if let release { Updates.presentNewVersion(release) } else { Updates.presentUpToDate() }
+                }
+            } catch {
+                self?.withCursorUnlocked { Updates.presentCheckFailed(error) }
+            }
+        }
+    }
+
+    /// 알림창을 띄우는 동안은 커서 고정을 푼다 (음악 추가 창과 같은 방식).
+    private func withCursorUnlocked(_ body: () -> Void) {
+        let wasLocked = view.cursorLocked
+        view.setCursorLocked(false)
+        body()
+        if wasLocked { view.setCursorLocked(true) }
+    }
+
+    // 앱 메뉴를 열 때마다 새 버전 항목과 통계 스위치를 최신 상태로
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if let release = availableRelease {
+            newVersionItem.title = "⬆️ 새 버전 \(release.version) 내려받기…"
+            newVersionItem.isHidden = false
+            newVersionSeparator.isHidden = false
+        } else {
+            newVersionItem.isHidden = true
+            newVersionSeparator.isHidden = true
+        }
+        statsItem.state = Lighthouse.isCollectionEnabled ? .on : .off
+    }
+
     private func buildMenu() {
         let main = NSMenu()
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
+        appMenu.delegate = self
+        newVersionItem.action = #selector(showAvailableRelease)
+        newVersionItem.target = self
+        newVersionItem.isHidden = true
+        newVersionSeparator.isHidden = true
+        appMenu.addItem(newVersionItem)
+        appMenu.addItem(newVersionSeparator)
         appMenu.addItem(withTitle: "음악 추가…", action: #selector(addSongs), keyEquivalent: "o").target = self
         appMenu.addItem(withTitle: "커서 고정 켜기/끄기", action: #selector(toggleCursorLock), keyEquivalent: "l").target = self
         appMenu.addItem(withTitle: "전체 화면", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             .keyEquivalentModifierMask = [.command, .control]
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "업데이트 확인…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        statsItem.action = #selector(toggleCollection)
+        statsItem.target = self
+        statsItem.toolTip = "실행 기록과 크래시 정보를 익명으로 보내 트랙패드의 달인을 고치는 데 써요. 끄면 쌓인 기록도 지워요."
+        appMenu.addItem(statsItem)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "트랙패드의 달인 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu

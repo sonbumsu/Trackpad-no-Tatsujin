@@ -56,6 +56,15 @@ cd Trackpad-no-Tatsujin
 
 연타와 풍선은 드럼 필인(마디 끝에 16분음표가 빽빽한 곳)에만 넣는다. 그래서 필인이 없는 곡에는 들어가지 않고, 하이햇이 계속 16분으로 울리는 곡에서는 엉뚱한 곳에 들어갈 수 있다. 설정의 「자동 채보 연타·풍선」으로 끌 수 있고, 이미 가져온 곡에는 적용되지 않는다(다시 가져와야 한다).
 
+## 새 버전 알림과 익명 사용 통계
+
+트랙패드의 달인은 직접 운영하는 서버([등대](https://github.com/sonbumsu/Deungdae))로 아래 정보만 보낸다.
+
+- 새 버전 확인: 지금 버전, 칩 종류 (실행할 때와 앱 메뉴의 **업데이트 확인…**). 실행할 때는 조용히 확인해서 새 버전이 있으면 앱 메뉴 맨 위에만 보여 준다. 연주 중에 알림창이 뜨지 않는다.
+- 익명 사용 통계: 앱을 처음 켤 때 만드는 무작위 설치 ID, 앱·macOS 버전, 칩 종류, 실행 시각, 크래시 정보(macOS가 모아 주는 MetricKit 진단)
+
+이름·이메일·IP 기반 위치·화면·입력 내용·곡 정보는 보내지 않는다. 앱 메뉴의 **익명 사용 통계 보내기**를 끄면 더 보내지 않고, 보내지 못하고 쌓여 있던 기록과 설치 ID도 지운다.
+
 ## 개발
 
 ```sh
@@ -82,7 +91,8 @@ cd Trackpad-no-Tatsujin
 
 ```
 Sources/Core/   순수 로직 (AppKit 없음): Chart, TJAParser, GameSession(판정·점수·게이지), AutoCharter(자동 채보), Records, Synth, DemoSongs
-Sources/App/    AppKit/SpriteKit: 트랙패드 입력(GameView), AudioService, SongImporter, Settings, 장면들(Scenes/)
+Sources/App/    AppKit/SpriteKit: 트랙패드 입력(GameView), AudioService, SongImporter, Settings, 장면들(Scenes/), Updates(새 버전 확인·익명 사용 통계)
+Vendor/LighthouseSDK/  등대 SDK 복사본 (Tools/update-lighthouse.sh로 갱신, 직접 고치지 않음)
 Tests/main.swift  Core 자체 테스트 (XCTest 없이 동작)
 ```
 

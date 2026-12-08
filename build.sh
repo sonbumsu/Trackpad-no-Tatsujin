@@ -18,7 +18,8 @@ BUNDLE_ID="${BUNDLE_ID:-app.trackpad-no-tatsujin.mac}"
 SIGN_ID="${SIGN_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
-SOURCES=(Sources/Core/*.swift Sources/App/*.swift Sources/App/Scenes/*.swift)
+# 등대 SDK(Vendor/LighthouseSDK, Tools/update-lighthouse.sh 로 복사)도 앱에 같이 넣는다.
+SOURCES=(Sources/Core/*.swift Sources/App/*.swift Sources/App/Scenes/*.swift Vendor/LighthouseSDK/*.swift)
 APP=build/Trackpad-no-Tatsujin.app
 mkdir -p .build
 
@@ -36,10 +37,17 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# iCloud가 동기화하며 소스 파일을 건드리면 swiftc가 "modified during the build"로 멈추므로,
+# 소스를 iCloud 밖으로 복사해서 컴파일한다.
+SRC="$HOME/Library/Caches/Trackpad-no-Tatsujin-build/src"
+rm -rf "$SRC"
+mkdir -p "$SRC"
+cp $SOURCES "$SRC/"
+
 BINARIES=()
 for arch in $ARCHS; do
     echo "컴파일: $arch"
-    swiftc -O -target "$arch-apple-macos14" -module-name TrackpadNoTatsujin $SOURCES -o ".build/Trackpad-no-Tatsujin-$arch"
+    swiftc -O -target "$arch-apple-macos14" -module-name TrackpadNoTatsujin "$SRC"/*.swift -o ".build/Trackpad-no-Tatsujin-$arch"
     BINARIES+=".build/Trackpad-no-Tatsujin-$arch"
 done
 lipo -create $BINARIES -output "$APP/Contents/MacOS/Trackpad-no-Tatsujin"
